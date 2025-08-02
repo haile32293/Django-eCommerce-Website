@@ -90,8 +90,8 @@
           </table>
 
           <div class="card-body border-top">
-            <button id="rzp-button1" class="btn btn-primary float-md-right">
-              Make Purchase <i class="fa fa-chevron-right"></i>
+            <button id="chapa-button" class="btn btn-success float-md-right" style="background-color: #228B22;">
+              Pay with Chapa <i class="fa fa-credit-card"></i>
             </button>
 
             <a href="{% url 'index' %}" class="btn btn-light">
@@ -176,46 +176,49 @@
   <!-- container .//  -->
 </section>
 
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-
 <script>
-  var options = {
-    key: "rzp_test_5XxorWz3z1N2m5",
-    amount: "{{ cart.get_cart_total_price_after_coupon|floatformat:0 }}",
-    currency: "INR",
-    name: "Django Ecommerce Site",
-    description: "Purchased",
-    order_id: "{{ payment.id }}",
-
-    handler: function (response) {
-      console.log("Success");
-      window.location.href = `http://127.0.0.1:8000/accounts/success/?order_id={{ payment.id }}`;
-    },
-    prefill: {
-      name: "Gaurav Kumar",
-      email: "gaurav.kumar@example.com",
-      contact: "9000090000",
-    },
-    notes: {
-      address: "Razorpay Corporate Office",
-    },
-    theme: {
-      color: "#3399cc",
-    },
-  };
-  var rzp1 = new Razorpay(options);
-  rzp1.on("payment.failed", function (response) {
-    alert(response.error.code);
-    alert(response.error.description);
-    alert(response.error.source);
-    alert(response.error.step);
-    alert(response.error.reason);
-    alert(response.error.metadata.order_id);
-    alert(response.error.metadata.payment_id);
-  });
-  document.getElementById("rzp-button1").onclick = function (e) {
-    rzp1.open();
+  function initiatePayment() {
+    {% if payment %}
+    // Create form for Chapa payment
+    var form = document.createElement('form');
+    form.method = 'POST';
+    form.action = 'https://api.chapa.co/v1/hosted/pay';
+    
+         // Add payment data
+     var fields = {
+       'public_key': 'CHAPUBK_TEST-your-public-key',  // Replace with actual key
+      'tx_ref': '{{ payment.tx_ref }}',
+      'amount': '{{ cart.get_cart_total_price_after_coupon }}',
+      'currency': 'ETB',
+      'email': '{{ payment.email }}',
+      'first_name': '{{ payment.first_name }}',
+      'last_name': '{{ payment.last_name }}',
+      'title': 'Dunguza - Ethiopia\'s Premier Marketplace',
+      'description': 'Payment for your Dunguza order',
+      'callback_url': '{{ payment.callback_url }}',
+      'return_url': '{{ payment.return_url }}',
+      'customization[title]': 'Dunguza Payment',
+      'customization[description]': 'Complete your purchase on Dunguza'
+    };
+    
+    for (var key in fields) {
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = fields[key];
+      form.appendChild(input);
+    }
+    
+    document.body.appendChild(form);
+    form.submit();
+    {% else %}
+    alert('Payment information not available. Please try again.');
+    {% endif %}
+  }
+  
+  document.getElementById("chapa-button").onclick = function (e) {
     e.preventDefault();
+    initiatePayment();
   };
 
   function updateCartItem(selectElement, cartItemId) {

@@ -12,15 +12,19 @@
             Payment Successful!
           </div>
           <div class="card-body text-center">
+            <div class="mb-3">
+              <i class="fa fa-check-circle text-success" style="font-size: 3rem;"></i>
+            </div>
             <p>
-              Your order with Order ID: <strong>{{ order_id }} </strong> has
-              been successfully processed.
+              Your order with Transaction Reference: <strong>{{ tx_ref }} </strong> has
+              been successfully processed via Chapa Payment Gateway.
             </p>
-            <p>Thank you for shopping with us!</p>
-            <a href="{% url 'index' %}" class="btn btn-primary mt-3 mb-3 mr-3">
+            <p>Thank you for shopping with Dunguza - Ethiopia's Premier Marketplace!</p>
+            <p class="text-muted">🇪🇹 Supporting Ethiopian businesses, one purchase at a time.</p>
+            <a href="{% url 'index' %}" class="btn btn-success mt-3 mb-3 mr-3" style="background-color: #228B22;">
               Continue Shopping
             </a>
-            <a href="{% url 'order_details' order_id=order_id %}" class="btn btn-warning">
+            <a href="{% url 'order_details' order_id=tx_ref %}" class="btn btn-warning">
               View Order Details
             </a>
           </div>

@@ -45,6 +45,9 @@ INSTALLED_APPS = [
     'products',
     'accounts',
     'home',
+    
+    # Payment Gateway
+    'django_chapa',
 
     # Django Social Auth Configurations
     'django.contrib.sites',
@@ -171,7 +174,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Africa/Addis_Ababa'
 
 USE_I18N = True
 
@@ -207,9 +210,11 @@ EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 EMAIL_USE_SSL = False
 
-# RazorPay API KEYS
-RAZORPAY_KEY_ID = config('RAZORPAY_KEY_ID')
-RAZORPAY_SECRET_KEY = config('RAZORPAY_SECRET_KEY')
+# Chapa Payment Gateway API KEYS
+CHAPA_SECRET_KEY = config('CHAPA_SECRET_KEY')
+CHAPA_PUBLIC_KEY = config('CHAPA_PUBLIC_KEY')
+CHAPA_API_URL = config('CHAPA_API_URL', default='https://api.chapa.co')
+CHAPA_API_VERSION = config('CHAPA_API_VERSION', default='v1')
 
 # Auth Backends Configurations
 AUTHENTICATION_BACKENDS = (
