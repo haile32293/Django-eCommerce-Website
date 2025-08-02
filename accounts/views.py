@@ -1,6 +1,6 @@
 import os, json
 import uuid
-import razorpay
+from chapa import Chapa
 from weasyprint import CSS, HTML
 from products.models import *
 from django.urls import reverse
@@ -180,20 +180,32 @@ def cart(request):
             messages.success(request, 'Coupon applied successfully.')
             return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
+    payment = None
     if cart_obj:
         
-        cart_total_in_paise = int(cart_obj.get_cart_total_price_after_coupon() * 100)
+        cart_total = cart_obj.get_cart_total_price_after_coupon()
         
-        if cart_total_in_paise < 100:
+        if cart_total < 10:
             messages.warning(
-                request, 'Total amount in cart is less than the minimum required amount (1.00 INR). Please add a product to the cart.')
+                request, 'Total amount in cart is less than the minimum required amount (10.00 ETB). Please add a product to the cart.')
             return redirect('index')
         
-        client = razorpay.Client(auth = (settings.RAZORPAY_KEY_ID, settings.RAZORPAY_SECRET_KEY))
-        payment = client.order.create(
-            {'amount': cart_total_in_paise, 'currency': 'INR', 'payment_capture': 1})
-        cart_obj.razorpay_order_id = payment['id']
+        # Generate unique transaction reference
+        tx_ref = f"DG-{uuid.uuid4().hex[:8]}-{cart_obj.uid.hex[:8]}"
+        cart_obj.chapa_tx_ref = tx_ref
         cart_obj.save()
+        
+        # Prepare payment data for Chapa
+        payment = {
+            'tx_ref': tx_ref,
+            'amount': str(cart_total),
+            'currency': 'ETB',
+            'email': request.user.email,
+            'first_name': request.user.first_name or 'Customer',
+            'last_name': request.user.last_name or 'User',
+            'callback_url': request.build_absolute_uri(reverse('success')),
+            'return_url': request.build_absolute_uri(reverse('success')),
+        }
 
     context = {'cart': cart_obj, 'payment': payment, 'quantity_range': range(1, 6),}
     return render(request, 'accounts/cart.html', context)
@@ -241,19 +253,41 @@ def remove_coupon(request, cart_id):
 
 # Payment success view
 def success(request):
-    order_id = request.GET.get('order_id')
-    # cart = Cart.objects.get(razorpay_order_id = order_id)
-    cart = get_object_or_404(Cart, razorpay_order_id = order_id)
-
-    # Mark the cart as paid
-    cart.is_paid = True
-    cart.save()
-
-    # Create the order after payment is confirmed
-    order = create_order(cart)
-
-    context = {'order_id': order_id, 'order': order}
-    return render(request, 'payment_success/payment_success.html', context)
+    tx_ref = request.GET.get('tx_ref')
+    trx_ref = request.GET.get('trx_ref')  # Chapa sometimes uses trx_ref
+    
+    # Use either tx_ref or trx_ref
+    transaction_ref = tx_ref or trx_ref
+    
+    if not transaction_ref:
+        messages.error(request, 'Invalid payment reference.')
+        return redirect('cart')
+    
+    try:
+        cart = get_object_or_404(Cart, chapa_tx_ref=transaction_ref)
+        
+        # Verify payment with Chapa
+        chapa = Chapa(settings.CHAPA_SECRET_KEY)
+        verification_response = chapa.verify(transaction_ref)
+        
+        if verification_response.get('status') == 'success':
+            # Mark the cart as paid
+            cart.is_paid = True
+            cart.chapa_payment_status = 'success'
+            cart.save()
+            
+            # Create the order after payment is confirmed
+            order = create_order(cart)
+            
+            context = {'tx_ref': transaction_ref, 'order': order}
+            return render(request, 'payment_success/payment_success.html', context)
+        else:
+            messages.error(request, 'Payment verification failed.')
+            return redirect('cart')
+            
+    except Exception as e:
+        messages.error(request, f'Payment processing error: {str(e)}')
+        return redirect('cart')
 
 
 # HTML to PDF Conversion
@@ -377,10 +411,10 @@ def order_history(request):
 def create_order(cart):
     order, created = Order.objects.get_or_create(
         user=cart.user,
-        order_id=cart.razorpay_order_id,
+        order_id=cart.chapa_tx_ref,
         payment_status="Paid",
         shipping_address=cart.user.profile.shipping_address,
-        payment_mode="Razorpay",
+        payment_mode="Chapa",
         order_total_price=cart.get_cart_total(),
         coupon=cart.coupon,
         grand_total=cart.get_cart_total_price_after_coupon(),
